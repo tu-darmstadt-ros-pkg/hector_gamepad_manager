@@ -13,6 +13,7 @@ find_package(ament_cmake_gen_version_h REQUIRED)
 
 # Define a list of dependencies in alphabetical order
 set(DEPENDENCIES
+    action_msgs
     controller_manager_msgs
     controller_orchestrator
     geometry_msgs
@@ -31,6 +32,7 @@ set(DEPENDENCIES
     std_srvs
     tf2_eigen)
 set(DEPENDENCIES_TARGETS
+    action_msgs::action_msgs
     controller_manager_msgs::controller_manager_msgs
     controller_orchestrator::controller_orchestrator
     geometry_msgs::geometry_msgs
