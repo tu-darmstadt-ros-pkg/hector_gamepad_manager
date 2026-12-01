@@ -1,5 +1,7 @@
 #include "hector_gamepad_manager_plugins/flipper_plugin.hpp"
 
+#include <algorithm>
+
 namespace hector_gamepad_manager_plugins
 {
 
@@ -267,12 +269,6 @@ void FlipperPlugin::handleFlipperUpright( const std::string &function )
     return;
   }
 
-  if ( drive_in_flight_ ) {
-    RCLCPP_WARN( node_->get_logger(),
-                 "Drive flipper goal already in flight; dropping new request for %s",
-                 function.c_str() );
-    return;
-  }
   const auto &invert_steering = blackboard_->value_or<bool>( "invert_steering", false );
   auto goal = DriveFlipperGroupAction::Goal();
   // target_position = 0 means use the upright_position parameter on the controller side
@@ -289,18 +285,26 @@ void FlipperPlugin::handleFlipperUpright( const std::string &function )
     return;
   }
 
+  if ( anyGroupInFlight( { goal.group_name } ) ) {
+    RCLCPP_WARN( node_->get_logger(),
+                 "Flipper goal already in flight for %s; dropping new request for %s",
+                 goal.group_name.c_str(), function.c_str() );
+    return;
+  }
+
   RCLCPP_INFO( node_->get_logger(), "Driving %s to upright position", goal.group_name.c_str() );
 
   auto send_goal_options = rclcpp_action::Client<DriveFlipperGroupAction>::SendGoalOptions();
   send_goal_options.goal_response_callback =
-      [this]( const rclcpp_action::ClientGoalHandle<DriveFlipperGroupAction>::SharedPtr &handle ) {
+      [this, group = goal.group_name](
+          const rclcpp_action::ClientGoalHandle<DriveFlipperGroupAction>::SharedPtr &handle ) {
         if ( handle )
-          drive_in_flight_ = handle;
+          groups_in_flight_[group] = handle;
       };
   send_goal_options.result_callback =
       [this, group = goal.group_name](
           const rclcpp_action::ClientGoalHandle<DriveFlipperGroupAction>::WrappedResult &result ) {
-        drive_in_flight_.reset();
+        groups_in_flight_.erase( group );
         const char *msg = result.result ? result.result->message.c_str() : "(no result payload)";
         if ( result.code == rclcpp_action::ResultCode::SUCCEEDED ) {
           RCLCPP_INFO( node_->get_logger(), "Drive %s upright: %s", group.c_str(), msg );
@@ -319,13 +323,6 @@ void FlipperPlugin::handleFlipperSync( const std::string &function )
 
   if ( !sync_flipper_client_->action_server_is_ready() ) {
     RCLCPP_WARN( node_->get_logger(), "Sync flipper action server not available" );
-    return;
-  }
-
-  if ( sync_in_flight_ ) {
-    RCLCPP_WARN( node_->get_logger(),
-                 "Sync flipper goal already in flight; dropping new request for %s",
-                 function.c_str() );
     return;
   }
 
@@ -348,17 +345,31 @@ void FlipperPlugin::handleFlipperSync( const std::string &function )
     return;
   }
 
+  // An empty group list means every group on the controller side.
+  const std::vector<std::string> groups =
+      goal.group_names.empty() ? std::vector<std::string>{ ALL_GROUPS } : goal.group_names;
+  if ( anyGroupInFlight( groups ) ) {
+    RCLCPP_WARN(
+        node_->get_logger(),
+        "Flipper goal already in flight for a requested group; dropping new request for %s",
+        function.c_str() );
+    return;
+  }
+
   RCLCPP_INFO( node_->get_logger(), "Syncing flippers: %s", function.c_str() );
 
   auto send_goal_options = rclcpp_action::Client<SyncFlipperGroupAction>::SendGoalOptions();
   send_goal_options.goal_response_callback =
-      [this]( const rclcpp_action::ClientGoalHandle<SyncFlipperGroupAction>::SharedPtr &handle ) {
-        if ( handle )
-          sync_in_flight_ = handle;
+      [this,
+       groups]( const rclcpp_action::ClientGoalHandle<SyncFlipperGroupAction>::SharedPtr &handle ) {
+        if ( !handle )
+          return;
+        for ( const auto &group : groups ) groups_in_flight_[group] = handle;
       };
   send_goal_options.result_callback =
-      [this]( const rclcpp_action::ClientGoalHandle<SyncFlipperGroupAction>::WrappedResult &result ) {
-        sync_in_flight_.reset();
+      [this, groups](
+          const rclcpp_action::ClientGoalHandle<SyncFlipperGroupAction>::WrappedResult &result ) {
+        for ( const auto &group : groups ) groups_in_flight_.erase( group );
         const char *msg = result.result ? result.result->message.c_str() : "(no result payload)";
         if ( result.code == rclcpp_action::ResultCode::SUCCEEDED ) {
           RCLCPP_INFO( node_->get_logger(), "Flipper sync: %s", msg );
@@ -368,6 +379,18 @@ void FlipperPlugin::handleFlipperSync( const std::string &function )
       };
 
   sync_flipper_client_->async_send_goal( goal, send_goal_options );
+}
+
+bool FlipperPlugin::anyGroupInFlight( const std::vector<std::string> &groups ) const
+{
+  if ( groups_in_flight_.empty() )
+    return false;
+  // A goal on every group blocks everything, and a request for every group is blocked by anything.
+  if ( groups_in_flight_.count( ALL_GROUPS ) != 0 )
+    return true;
+  return std::any_of( groups.begin(), groups.end(), [this]( const std::string &group ) {
+    return group == ALL_GROUPS || groups_in_flight_.count( group ) != 0;
+  } );
 }
 
 void FlipperPlugin::resetCommands()

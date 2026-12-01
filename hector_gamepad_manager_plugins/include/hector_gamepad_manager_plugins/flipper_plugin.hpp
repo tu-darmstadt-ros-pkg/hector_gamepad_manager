@@ -3,6 +3,8 @@
 
 #include <hector_gamepad_plugin_interface/gamepad_plugin_interface.hpp>
 
+#include <map>
+
 #include "rclcpp_action/rclcpp_action.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 #include <hector_ros2_utils/parameters/reconfigurable_parameter.hpp>
@@ -82,9 +84,14 @@ private:
   rclcpp_action::Client<DriveFlipperGroupAction>::SharedPtr drive_flipper_client_;
   rclcpp_action::Client<SyncFlipperGroupAction>::SharedPtr sync_flipper_client_;
 
-  // Non-null while a goal is accepted and pending; duplicate requests are dropped.
-  rclcpp_action::ClientGoalHandle<DriveFlipperGroupAction>::SharedPtr drive_in_flight_;
-  rclcpp_action::ClientGoalHandle<SyncFlipperGroupAction>::SharedPtr sync_in_flight_;
+  // Key for every group (sync_all_flippers sends an empty group list).
+  static constexpr const char *ALL_GROUPS = "*";
+
+  // Group name -> handle of its accepted, unfinished drive or sync goal. Requests for other groups
+  // run in parallel. Holding the handle keeps the result callback alive.
+  std::map<std::string, std::shared_ptr<void>> groups_in_flight_;
+
+  bool anyGroupInFlight( const std::vector<std::string> &groups ) const;
 };
 } // namespace hector_gamepad_manager_plugins
 
