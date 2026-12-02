@@ -199,6 +199,62 @@ TEST_F( FlipperPluginTest, UprightDropsRequestWhileGoalInFlight )
   plugin_->handlePress( "flipper_front_upright", "test_id" );
 }
 
+using SyncOptions = rclcpp_action::Client<SyncAction>::SendGoalOptions;
+
+// Sends a sync goal for the given function and accepts it.
+static SyncOptions acceptSync( hector_gamepad_manager_plugins::FlipperPlugin &plugin,
+                               rtest::experimental::ActionClientMock<SyncAction> &mock,
+                               const std::string &function )
+{
+  SyncOptions opts;
+  auto handle = mock.makeClientGoalHandle();
+  EXPECT_CALL( mock, async_send_goal( _, _ ) )
+      .WillOnce( DoAll( SaveArg<1>( &opts ), rtest::experimental::ReturnGoalHandleFuture( handle ) ) );
+  plugin.handlePress( function, "test_id" );
+  opts.goal_response_callback( handle );
+  return opts;
+}
+
+static void finishSync( const SyncOptions &opts )
+{
+  rclcpp_action::ClientGoalHandle<SyncAction>::WrappedResult result;
+  result.code = rclcpp_action::ResultCode::SUCCEEDED;
+  opts.result_callback( result );
+}
+
+// Syncing the back flippers must not block syncing the front flippers, and finishing one group's
+// goal frees only that group. The controller only rejects overlap within a group.
+TEST_F( FlipperPluginTest, SyncGroupsRunInParallelAndReleaseIndependently )
+{
+  EXPECT_CALL( *sync_mock_, action_server_is_ready() ).WillRepeatedly( Return( true ) );
+
+  const auto back_sync = acceptSync( *plugin_, *sync_mock_, "sync_back_flippers" );
+  acceptSync( *plugin_, *sync_mock_, "sync_front_flippers" );
+
+  finishSync( back_sync );
+
+  // Back is free again, front is still in flight.
+  acceptSync( *plugin_, *sync_mock_, "sync_back_flippers" );
+  EXPECT_CALL( *sync_mock_, async_send_goal( _, _ ) ).Times( 0 );
+  plugin_->handlePress( "sync_front_flippers", "test_id" );
+}
+
+// sync_all covers every group: it is dropped while any group is busy, and blocks every group.
+TEST_F( FlipperPluginTest, SyncAllConflictsWithAnyGroup )
+{
+  EXPECT_CALL( *sync_mock_, action_server_is_ready() ).WillRepeatedly( Return( true ) );
+
+  const auto front_sync = acceptSync( *plugin_, *sync_mock_, "sync_front_flippers" );
+  EXPECT_CALL( *sync_mock_, async_send_goal( _, _ ) ).Times( 0 );
+  plugin_->handlePress( "sync_all_flippers", "test_id" );
+
+  finishSync( front_sync );
+
+  acceptSync( *plugin_, *sync_mock_, "sync_all_flippers" );
+  EXPECT_CALL( *sync_mock_, async_send_goal( _, _ ) ).Times( 0 );
+  plugin_->handlePress( "sync_back_flippers", "test_id" );
+}
+
 int main( int argc, char **argv )
 {
   ::testing::InitGoogleMock( &argc, argv );
