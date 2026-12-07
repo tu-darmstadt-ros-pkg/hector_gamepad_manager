@@ -298,9 +298,9 @@ void MoveitPlugin::sendNamedPoseGoal( const std::string &move_group, const std::
 
 void MoveitPlugin::cancelGoal() const
 {
-  if ( action_client_->wait_for_action_server( std::chrono::seconds( 5 ) ) ) {
+  // Without the server no goal can run, and waiting would block all plugins
+  if ( action_client_->action_server_is_ready() )
     action_client_->async_cancel_all_goals();
-  }
 }
 
 void MoveitPlugin::resultCallback(

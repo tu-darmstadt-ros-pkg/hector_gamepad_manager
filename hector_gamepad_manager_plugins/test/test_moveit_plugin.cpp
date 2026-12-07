@@ -199,6 +199,15 @@ TEST_F( MoveitPluginTest, ReleaseCancelsTheTrajectoryOfTheStartControllers )
       << "teleop of the group works again";
 }
 
+// The gamepad manager runs all plugins on one thread, so a blocking release would stall teleop
+TEST_F( MoveitPluginTest, AReleaseDoesNotWaitForAMissingFoldManager )
+{
+  plugin_->handlePress( "go_to_pose", kButton );
+  const auto start = std::chrono::steady_clock::now();
+  plugin_->handleRelease( "go_to_pose", kButton );
+  EXPECT_LT( std::chrono::steady_clock::now() - start, 1s );
+}
+
 // Like a move_group that crashed while executing and restarted before its old participant timed out
 TEST_F( MoveitPluginTest, AStatusOfALostMoveGroupNoLongerHoldsNewGoals )
 {
