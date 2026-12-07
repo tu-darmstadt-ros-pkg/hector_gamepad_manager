@@ -49,14 +49,6 @@ void MoveitPlugin::initialize( const rclcpp::Node::SharedPtr &node )
   // Status of MoveIt's own move action (not the one of action_topic, which may be a relay).
   node_->declare_parameter<std::string>( plugin_name + ".moveit_status_topic",
                                          "move_action/_action/status" );
-  rclcpp::SubscriptionOptions status_options;
-  // A crashed move_group never reports its goals as finished.
-  status_options.event_callbacks.liveliness_callback =
-      [this]( rclcpp::QOSLivelinessChangedInfo &info ) {
-        // The goals belonged to the lost one, a restarted move_group has none yet
-        if ( info.alive_count_change < 0 )
-          moveit_busy_ = false;
-      };
   moveit_status_subscriber_ = node_->create_subscription<action_msgs::msg::GoalStatusArray>(
       node_->get_parameter( plugin_name + ".moveit_status_topic" ).as_string(),
       rclcpp::QoS( 1 ).reliable().transient_local(),
@@ -68,8 +60,9 @@ void MoveitPlugin::initialize( const rclcpp::Node::SharedPtr &node )
                                   status.status == action_msgs::msg::GoalStatus::STATUS_EXECUTING ||
                                   status.status == action_msgs::msg::GoalStatus::STATUS_CANCELING;
                          } );
-      },
-      status_options );
+        if ( moveit_busy_ )
+          moveit_busy_publishers_ = moveitStatusPublishers();
+      } );
 
   // optional target pose preview (hector_robot_pose_preview), its services are private to that node
   node_->declare_parameter<std::string>( plugin_name + ".preview_node", "robot_pose_preview" );
@@ -402,10 +395,26 @@ double MoveitPlugin::groupScalingFactor( const std::string &name, const std::str
 
 bool MoveitPlugin::isMoveitBusy()
 {
-  // Nobody reports the goals of a move_group that went away as finished.
-  if ( moveit_status_subscriber_->get_publisher_count() == 0 )
-    moveit_busy_ = false;
+  // Nobody reports the goals of a lost move_group as finished, and a restarted one has none yet
+  if ( moveit_busy_ ) {
+    const auto publishers = moveitStatusPublishers();
+    moveit_busy_ = !publishers.empty() &&
+                   std::all_of( moveit_busy_publishers_.begin(), moveit_busy_publishers_.end(),
+                                [&publishers]( const auto &gid ) {
+                                  return std::find( publishers.begin(), publishers.end(), gid ) !=
+                                         publishers.end();
+                                } );
+  }
   return moveit_busy_;
+}
+
+std::vector<std::array<uint8_t, RMW_GID_STORAGE_SIZE>> MoveitPlugin::moveitStatusPublishers() const
+{
+  std::vector<std::array<uint8_t, RMW_GID_STORAGE_SIZE>> gids;
+  for ( const auto &publisher :
+        node_->get_publishers_info_by_topic( moveit_status_subscriber_->get_topic_name() ) )
+    gids.push_back( publisher.endpoint_gid() );
+  return gids;
 }
 
 void MoveitPlugin::markPreviewInvalid() const

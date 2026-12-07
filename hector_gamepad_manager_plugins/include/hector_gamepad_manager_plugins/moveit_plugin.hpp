@@ -17,6 +17,7 @@
 #include <std_srvs/srv/set_bool.hpp>
 #include <std_srvs/srv/trigger.hpp>
 
+#include <array>
 #include <map>
 
 namespace hector_gamepad_manager_plugins
@@ -63,6 +64,7 @@ private:
   // Whether MoveIt still has an active goal, e.g. one that is still planning after the
   // relaying fold manager already reported its cancel.
   bool isMoveitBusy();
+  std::vector<std::array<uint8_t, RMW_GID_STORAGE_SIZE>> moveitStatusPublishers() const;
   // Controllers to activate for a group: `group_start_controllers.<group>`, else start_controllers.
   std::vector<std::string> startControllers( const std::string &group );
   // Scaling factor for a group: `group_<name>.<group>` if set (0..1), else the global `default_value`.
@@ -87,6 +89,8 @@ private:
   uint64_t goal_request_ = 0;
   uint64_t canceled_request_ = 0;
   bool moveit_busy_ = false;
+  // publishers of the MoveIt status when it reported a goal, gone ones take their goals along
+  std::vector<std::array<uint8_t, RMW_GID_STORAGE_SIZE>> moveit_busy_publishers_;
   bool initializedNamedPoses = false;
   std::string robot_description_;
   std::string robot_description_semantic_;
