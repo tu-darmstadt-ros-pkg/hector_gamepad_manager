@@ -53,7 +53,8 @@ void MoveitPlugin::initialize( const rclcpp::Node::SharedPtr &node )
   // A crashed move_group never reports its goals as finished.
   status_options.event_callbacks.liveliness_callback =
       [this]( rclcpp::QOSLivelinessChangedInfo &info ) {
-        if ( info.alive_count == 0 )
+        // The goals belonged to the lost one, a restarted move_group has none yet
+        if ( info.alive_count_change < 0 )
           moveit_busy_ = false;
       };
   moveit_status_subscriber_ = node_->create_subscription<action_msgs::msg::GoalStatusArray>(
@@ -134,6 +135,11 @@ void MoveitPlugin::handlePress( const std::string &function, const std::string &
       showPreview( group, pose );
       active_id_ = id;
       active_controllers_ = startControllers( group );
+      for ( const auto &controller : active_controllers_ ) {
+        if ( trajectory_cancel_clients_.count( controller ) == 0 )
+          trajectory_cancel_clients_[controller] = node_->create_client<action_msgs::srv::CancelGoal>(
+              controller + "/follow_joint_trajectory/_action/cancel_goal" );
+      }
       blackboard_->set( kMoveitActiveGroupKey, group );
       state_ = State::CONTROLLER_SWITCH;
       activateControllers( active_controllers_, [this]( bool success, const std::string &message ) {
@@ -202,12 +208,30 @@ void MoveitPlugin::deactivate()
 void MoveitPlugin::stopActiveRequest()
 {
   clearPreview();
+  cancelControllerTrajectories();
   cancelGoal(); // cancels all current goals
   canceled_request_ = goal_request_;
   active_id_.clear();
   active_controllers_.clear();
   blackboard_->erase( kMoveitActiveGroupKey );
   state_ = State::IDLE;
+}
+
+void MoveitPlugin::cancelControllerTrajectories() const
+{
+  // MoveIt stops a motion by this same cancel, so the joints also stop when move_group is gone
+  for ( const auto &controller : active_controllers_ ) {
+    const auto &client = trajectory_cancel_clients_.at( controller );
+    if ( !client->service_is_ready() ) {
+      RCLCPP_WARN(
+          node_->get_logger(),
+          "[MoveitPlugin] Cannot cancel the trajectory of '%s', its action is not available.",
+          controller.c_str() );
+      continue;
+    }
+    // A zero goal id and stamp cancel all goals
+    client->async_send_request( std::make_shared<action_msgs::srv::CancelGoal::Request>() );
+  }
 }
 
 void MoveitPlugin::sendNamedPoseGoal( const std::string &move_group, const std::string &pose_name )

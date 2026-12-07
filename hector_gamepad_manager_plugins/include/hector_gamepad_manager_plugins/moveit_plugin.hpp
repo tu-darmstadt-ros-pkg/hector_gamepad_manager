@@ -6,6 +6,7 @@
 #define HECTOR_GAMEPAD_MANAGER_PLUGINS_MOVEIT_PLUGIN_HPP
 
 #include <action_msgs/msg/goal_status_array.hpp>
+#include <action_msgs/srv/cancel_goal.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <hector_gamepad_plugin_interface/gamepad_plugin_interface.hpp>
 #include <hector_robot_pose_preview_msgs/srv/show_named_pose.hpp>
@@ -15,6 +16,8 @@
 #include <std_msgs/msg/string.hpp>
 #include <std_srvs/srv/set_bool.hpp>
 #include <std_srvs/srv/trigger.hpp>
+
+#include <map>
 
 namespace hector_gamepad_manager_plugins
 {
@@ -41,6 +44,7 @@ private:
   void cancelGoal() const;
   // Cancels the current request (button release or deactivation) and returns to IDLE.
   void stopActiveRequest();
+  void cancelControllerTrajectories() const;
   void resultCallback(
       uint64_t request,
       const rclcpp_action::ClientGoalHandle<moveit_msgs::action::MoveGroup>::WrappedResult &result );
@@ -103,6 +107,8 @@ private:
   rclcpp::Client<hector_robot_pose_preview_msgs::srv::ShowNamedPose>::SharedPtr preview_show_client_;
   rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr preview_clear_client_;
   rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr preview_set_valid_client_;
+  // by controller name, created on the first press so they have found the controller by release
+  std::map<std::string, rclcpp::Client<action_msgs::srv::CancelGoal>::SharedPtr> trajectory_cancel_clients_;
 };
 } // namespace hector_gamepad_manager_plugins
 

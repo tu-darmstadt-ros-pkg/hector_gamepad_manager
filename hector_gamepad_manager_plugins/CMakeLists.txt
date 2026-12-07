@@ -144,6 +144,14 @@ if(BUILD_TESTING)
     PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
   target_link_libraries(test_flipper_controller_switch ${DEPENDENCIES_TARGETS})
 
+  # MoveitPlugin against a fake controller manager, fold manager and move_group.
+  ament_add_gmock(test_moveit_plugin test/test_moveit_plugin.cpp
+                  src/moveit_plugin.cpp)
+  target_include_directories(
+    test_moveit_plugin
+    PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+  target_link_libraries(test_moveit_plugin ${DEPENDENCIES_TARGETS})
+
   file(MAKE_DIRECTORY
        "${CMAKE_CURRENT_BINARY_DIR}/share/hector_gamepad_manager_plugins")
   file(MAKE_DIRECTORY

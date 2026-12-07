@@ -405,7 +405,9 @@ Executes MoveIt! commands to position the robot in predefined SRDF poses.
         - `inverted_pose`: Optional, if set the robot will move to the inverted pose if `inverted_steering` from the
           blackboard is `true`.
 
-The pose is planned and executed only while the button is held; releasing it cancels the motion. While a pose button
+The pose is planned and executed only while the button is held; releasing it cancels the motion. The release also
+cancels all goals of the `follow_joint_trajectory` actions of the start controllers, so the joints stop even when
+move_group is gone. While a pose button
 is held, the moved group is written to the blackboard (`moveit_active_group`), and the FlipperPlugin /
 ManipulationPlugin ignore input for that group, since their controller switch would abort the MoveIt trajectory.
 Other pose buttons are ignored until the active one is released.
