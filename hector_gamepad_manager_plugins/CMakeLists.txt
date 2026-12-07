@@ -13,11 +13,13 @@ find_package(ament_cmake_gen_version_h REQUIRED)
 
 # Define a list of dependencies in alphabetical order
 set(DEPENDENCIES
+    action_msgs
     controller_manager_msgs
     controller_orchestrator
     geometry_msgs
     hector_gamepad_plugin_interface
     hector_ros_controllers_msgs
+    hector_robot_pose_preview_msgs
     hector_ros2_utils
     moveit_msgs
     pluginlib
@@ -31,11 +33,13 @@ set(DEPENDENCIES
     std_srvs
     tf2_eigen)
 set(DEPENDENCIES_TARGETS
+    action_msgs::action_msgs
     controller_manager_msgs::controller_manager_msgs
     controller_orchestrator::controller_orchestrator
     geometry_msgs::geometry_msgs
     hector_gamepad_plugin_interface::hector_gamepad_plugin_interface
     hector_ros_controllers_msgs::hector_ros_controllers_msgs
+    hector_robot_pose_preview_msgs::hector_robot_pose_preview_msgs
     hector_ros2_utils::hector_ros2_utils
     moveit_msgs::moveit_msgs
     pluginlib::pluginlib
@@ -139,6 +143,14 @@ if(BUILD_TESTING)
     test_flipper_controller_switch
     PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
   target_link_libraries(test_flipper_controller_switch ${DEPENDENCIES_TARGETS})
+
+  # MoveitPlugin against a fake controller manager, fold manager and move_group.
+  ament_add_gmock(test_moveit_plugin test/test_moveit_plugin.cpp
+                  src/moveit_plugin.cpp)
+  target_include_directories(
+    test_moveit_plugin
+    PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+  target_link_libraries(test_moveit_plugin ${DEPENDENCIES_TARGETS})
 
   file(MAKE_DIRECTORY
        "${CMAKE_CURRENT_BINARY_DIR}/share/hector_gamepad_manager_plugins")
