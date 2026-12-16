@@ -25,7 +25,7 @@
       max_nullspace_joint_speed: 1.5
       max_joint_speed: 0.3
       num_arm_joints: 7
-      twist_controller_name: moveit_twist_controller
+      twist_controller_name: eef_teleop_controller
       gripper_controller_name: gripper_position_controller
     moveit_plugin:
       start_controllers: [arm_trajectory_controller, flipper_trajectory_controller]
