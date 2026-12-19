@@ -281,7 +281,7 @@ void ManipulationPlugin::deactivate()
   eef_cmd_pub_->publish( eef_cmd_ );
   gripper_cmd_pub_->publish( gripper_cmd_ );
   sendDriveCommand( 0, 0 );
-  // Unconditional: a config switch releases the held button first, which clears hold_mode_active_
+  // Always sent, a config switch releases the held button first, which clears hold_mode_active_
   sendHoldModeOff();
 }
 
