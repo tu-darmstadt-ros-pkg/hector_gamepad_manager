@@ -29,6 +29,7 @@
   <test_depend>controller_manager_msgs</test_depend>
   <test_depend>ros_testing</test_depend>
   <test_depend>rtest</test_depend>
+  <test_depend>std_srvs</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

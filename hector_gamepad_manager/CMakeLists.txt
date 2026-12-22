@@ -103,6 +103,7 @@ if(BUILD_TESTING)
   find_package(rtest REQUIRED)
   find_package(GTest CONFIG REQUIRED COMPONENTS GTest GMock)
   find_package(controller_manager_msgs REQUIRED)
+  find_package(std_srvs REQUIRED)
 
   # 1. Generate Test Doubles
   test_tools_add_doubles(${PROJECT_NAME})
@@ -123,7 +124,7 @@ if(BUILD_TESTING)
                         ${PROJECT_NAME}::${PROJECT_NAME}_test_doubles)
   target_link_libraries(
     ${PROJECT_NAME}_test ${DEPENDENCIES_TARGETS} ${rtest_TARGETS}
-    controller_manager_msgs::controller_manager_msgs)
+    controller_manager_msgs::controller_manager_msgs std_srvs::std_srvs)
 
   # 1. Add includes for tests
   target_include_directories(${PROJECT_NAME}_test
