@@ -16,6 +16,7 @@
 #include <std_msgs/msg/float64.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 #include <std_msgs/msg/string.hpp>
+#include <std_srvs/srv/set_bool.hpp>
 
 #include <hector_gamepad_manager/gamepad_buttons.hpp>
 #include <hector_gamepad_manager/hector_gamepad_manager.hpp>
@@ -49,6 +50,7 @@ protected:
   std::shared_ptr<rtest::PublisherMock<std_msgs::msg::Float64MultiArray>> pub_flipper_;
   std::shared_ptr<rtest::PublisherMock<std_msgs::msg::Float64MultiArray>> pub_nullspace_;
   std::shared_ptr<rtest::PublisherMock<std_msgs::msg::Float64MultiArray>> pub_joint_;
+  std::shared_ptr<rtest::ServiceClientMock<std_srvs::srv::SetBool>> hold_mode_client_;
 
   sensor_msgs::msg::Joy joy_msg_;
   std::map<std::string, int> button_map_;
@@ -96,7 +98,10 @@ protected:
     ASSERT_TRUE( pub_gripper_ );
     ASSERT_TRUE( pub_flipper_ );
     ASSERT_TRUE( pub_nullspace_ );
+    hold_mode_client_ = rtest::findServiceClient<std_srvs::srv::SetBool>(
+        node_, "moveit_twist_controller/hold_mode" );
     ASSERT_TRUE( pub_joint_ );
+    ASSERT_TRUE( hold_mode_client_ );
 
     EXPECT_CALL( *pub_config_, publish( ::testing::_ ) ).Times( ::testing::AnyNumber() );
     EXPECT_CALL( *pub_cmd_vel_, publish( ::testing::_ ) ).Times( ::testing::AnyNumber() );
@@ -105,6 +110,13 @@ protected:
     EXPECT_CALL( *pub_flipper_, publish( ::testing::_ ) ).Times( ::testing::AnyNumber() );
     EXPECT_CALL( *pub_nullspace_, publish( ::testing::_ ) ).Times( ::testing::AnyNumber() );
     EXPECT_CALL( *pub_joint_, publish( ::testing::_ ) ).Times( ::testing::AnyNumber() );
+    // The manipulation plugin switches hold mode off whenever it starts or stops
+    EXPECT_CALL( *hold_mode_client_, async_send_request( ::testing::_ ) )
+        .Times( ::testing::AnyNumber() )
+        .WillRepeatedly( []( auto ) {
+          return rtest::ServiceClientMock<std_srvs::srv::SetBool>::FutureAndRequestId(
+              std::promise<std_srvs::srv::SetBool::Response::SharedPtr>().get_future(), 0 );
+        } );
 
     // SDL GameController layout, i.e. what game_controller_node publishes. Kept as literals
     // rather than gamepad_buttons.hpp lookups so the test pins the wire format independently of

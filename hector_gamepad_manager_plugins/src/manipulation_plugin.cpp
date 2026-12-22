@@ -267,6 +267,8 @@ void ManipulationPlugin::sendHoldModeDriveCommand()
 void ManipulationPlugin::activate()
 {
   active_ = true;
+  // A gamepad manager that restarted while holding cannot know that the controller still holds
+  sendHoldModeOff();
   activateControllers( { twist_controller_name_, gripper_controller_name_ } );
 }
 
@@ -279,12 +281,16 @@ void ManipulationPlugin::deactivate()
   eef_cmd_pub_->publish( eef_cmd_ );
   gripper_cmd_pub_->publish( gripper_cmd_ );
   sendDriveCommand( 0, 0 );
-  // make sure hold mode is disabled when the plugin is deactivated
-  if ( hold_mode_active_ ) {
-    const auto request = std::make_shared<std_srvs::srv::SetBool::Request>();
-    request->data = false;
-    hold_mode_client_->async_send_request( request );
-  }
+  // Always sent, a config switch releases the held button first, which clears hold_mode_active_
+  sendHoldModeOff();
+}
+
+void ManipulationPlugin::sendHoldModeOff()
+{
+  hold_mode_active_ = false;
+  const auto request = std::make_shared<std_srvs::srv::SetBool::Request>();
+  request->data = false;
+  hold_mode_client_->async_send_request( request );
 }
 
 void ManipulationPlugin::reset()

@@ -152,6 +152,14 @@ if(BUILD_TESTING)
     PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
   target_link_libraries(test_moveit_plugin ${DEPENDENCIES_TARGETS})
 
+  # ManipulationPlugin against a fake hold_mode service of the twist controller.
+  ament_add_gmock(test_manipulation_plugin test/test_manipulation_plugin.cpp
+                  src/manipulation_plugin.cpp)
+  target_include_directories(
+    test_manipulation_plugin
+    PRIVATE $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+  target_link_libraries(test_manipulation_plugin ${DEPENDENCIES_TARGETS})
+
   file(MAKE_DIRECTORY
        "${CMAKE_CURRENT_BINARY_DIR}/share/hector_gamepad_manager_plugins")
   file(MAKE_DIRECTORY

@@ -37,6 +37,7 @@ public:
   void sendDriveCommand( double linear_speed, double angular_speed );
   // Drive command of hold mode: the left joystick moves the base.
   void sendHoldModeDriveCommand();
+  void sendHoldModeOff();
 
   bool isZeroCmd() const;
 
